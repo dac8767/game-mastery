@@ -462,6 +462,386 @@ button {
   }
 }
 
+/* Portraits and the Dead section, shared by the panel and the tracker. */
+
+.combatant {
+  grid-template-columns: 2.5rem 2.25rem 1fr minmax(7rem, 30%);
+}
+
+.combat-portrait {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--text-dim);
+  flex: none;
+}
+
+.combat-dead-head {
+  padding: 0.45rem 1rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--down);
+  background: var(--bg-inset);
+}
+
+.dead-list .combatant,
+.combat-table tr.dead {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+
+/* ---------- Combat Tracker (GM) ---------- */
+
+.combat-tool {
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.combat-tool > .combat-panel {
+  margin-top: 0;
+}
+
+.combat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.combat-select {
+  width: auto;
+  min-width: 14rem;
+}
+
+.combat-new {
+  display: flex;
+  gap: 0.5rem;
+  flex: 1 1 18rem;
+}
+
+.npc-btn.danger:hover {
+  border-color: var(--bloodied);
+  color: var(--bloodied);
+}
+
+.npc-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.combat-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.combat-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.combat-card-title {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--accent);
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+}
+
+.combat-card-head .combat-card-title {
+  margin: 0;
+}
+
+.combat-hint {
+  font-size: 0.85rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.combat-round {
+  display: flex;
+  flex-direction: column;
+}
+
+.combat-round-label {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.combat-round-number {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.combat-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.combat-next {
+  font-size: 1rem;
+  padding: 0.55rem 1.1rem;
+}
+
+.combat-add-inline {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 0;
+  margin-bottom: 0.75rem;
+}
+
+.combat-table-wrap {
+  overflow-x: auto;
+}
+
+.combat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.combat-table th {
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.combat-table td {
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.combat-table tr:last-child td {
+  border-bottom: none;
+}
+
+.combat-table tr.active td {
+  background: var(--accent-soft);
+}
+
+.combat-table tr.active td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.combat-table tr.needs-init .combat-num:first-child {
+  outline: 2px solid var(--injured);
+  outline-offset: -1px;
+}
+
+.combat-table .num {
+  font-variant-numeric: tabular-nums;
+}
+
+.combat-num {
+  width: 4.2rem;
+  text-align: center;
+}
+
+.combat-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.combat-turn-mark {
+  color: var(--accent);
+  margin-right: 0.35rem;
+}
+
+.combat-sub {
+  font-size: 0.75rem;
+}
+
+.combat-hp {
+  min-width: 5rem;
+}
+
+.combat-hp .num {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.combat-temp {
+  color: var(--temp-hp);
+  font-size: 0.85rem;
+}
+
+.combat-hp-form {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.combat-hp-form .npc-btn {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+.npc-btn.combat-dmg:not(:disabled):hover {
+  border-color: var(--bloodied);
+  color: var(--bloodied);
+}
+
+.npc-btn.combat-heal:not(:disabled):hover {
+  border-color: var(--healthy);
+  color: var(--healthy);
+}
+
+.combat-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+  min-width: 14rem;
+}
+
+.combat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text);
+  border-color: var(--injured);
+}
+
+.combat-cond-select {
+  width: auto;
+  padding: 0.2rem 0.35rem;
+  font-size: 0.78rem;
+}
+
+.combat-cond-select.on {
+  border-color: var(--bloodied);
+  color: var(--bloodied);
+}
+
+.combat-row-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.combat-x {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.combat-dead .combat-card-title {
+  color: var(--down);
+}
+
+/* Adding combatants */
+
+.combat-kind-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.combat-party {
+  margin-left: auto;
+}
+
+.combat-add-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.combat-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.combat-field.wide {
+  grid-column: span 2;
+}
+
+.combat-field.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  padding-bottom: 0.5rem;
+}
+
+.combat-monster-search {
+  position: relative;
+}
+
+.combat-monster-hits {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0.25rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.combat-monster-hits button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.combat-monster-hits button:hover {
+  background: var(--accent-soft);
+}
+
+@media (max-width: 540px) {
+  .combatant {
+    grid-template-columns: 2rem 2rem 1fr minmax(6rem, 38%);
+  }
+  .combat-field.wide {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ---------- App shell: nav left, selection right ---------- */
 
 .shell {
@@ -10360,7 +10740,7 @@ button.cal-day:hover {
    along the bottom where a hand already is. */
 .dice {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-columns: minmax(0, 1fr) 18rem;
   gap: 0.75rem;
   flex: 1;
   min-height: 0;
@@ -10450,31 +10830,50 @@ button.cal-day:hover {
   font-size: 0.9rem;
 }
 
+.dice-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.8rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.dice-builder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.dice-builder-label {
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .dice-pool {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.75rem;
   min-height: 2.6rem;
 }
 
-/* The pool at the size of the thing you are about to throw. */
 .dice-formula {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 1.7rem;
+  font-size: 1.45rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text);
-  text-align: center;
-  overflow-wrap: anywhere;
 }
 
-.dice-formula.empty {
+.dice-notation-hint {
   color: var(--text-dim);
-  font-weight: 400;
-}
-
-.dice-formula.bad {
-  color: var(--bloodied);
+  font-size: 0.7rem;
+  white-space: nowrap;
 }
 
 .dice-error {
@@ -10485,7 +10884,7 @@ button.cal-day:hover {
 .dice-mods {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  align-items: center;
   gap: 0.3rem;
 }
 
@@ -10561,37 +10960,40 @@ button.cal-day:hover {
 }
 
 .dice-clear {
-  padding: 0.45rem 0.6rem;
+  padding: 0.3rem 0;
   background: none;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0;
   color: var(--text-dim);
+  font-size: 0.75rem;
 }
 
-/* The tray. Seven shapes, sized to be picked up rather than read. */
 .dice-tray {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.2rem, 1fr));
   gap: 0.35rem;
-  padding-top: 0.2rem;
 }
 
 .dice-tray-die {
-  width: 3.4rem;
-  height: 3.4rem;
-  padding: 0.25rem;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 4.5rem;
+  padding: 0.3rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   color: var(--accent);
-  line-height: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
 }
 
 .dice-tray-die svg,
 .dice-tray-die img {
-  width: 100%;
-  height: 100%;
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 /* A rendered die is a picture of a solid object; it needs to sit in
@@ -10600,7 +11002,8 @@ button.cal-day:hover {
   object-fit: contain;
 }
 
-.dice-tray-die:hover {
+.dice-tray-die:hover,
+.dice-tray-die.selected {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
@@ -10610,32 +11013,45 @@ button.cal-day:hover {
 }
 
 .dice-notation {
-  width: 100%;
-  padding: 0.4rem 0.55rem;
-  background: var(--bg-inset);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid transparent;
+}
+
+.dice-notation::placeholder {
   color: var(--text-dim);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.82rem;
-  text-align: center;
+  font-weight: 400;
+}
+
+.dice-notation.bad {
+  color: var(--bloodied);
 }
 
 .dice-notation:focus {
-  outline: none;
   border-color: var(--accent);
-  color: var(--text);
 }
 
 /* ---- the log rail ---- */
 
 .dice-log {
+  display: flex;
+  flex-direction: column;
   padding: 0.75rem;
   background: var(--bg-raised);
   border: 1px solid var(--border);
   border-radius: 12px;
   min-height: 0;
+  max-height: max(16rem, calc(100dvh - 8rem));
+}
+
+.dice-log-list {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .dice-log-head {
@@ -10907,9 +11323,7 @@ button.cal-day:hover {
   color: var(--bloodied);
 }
 
-/* Side by side needs the width. Stacked, the stage stays on top so the
-   dice are still the first thing under your thumb, and the PAGE
-   scrolls rather than each panel keeping a scrollbar of its own. */
+/* Side by side needs the width. Stacked, the stage stays on top. */
 @media (max-width: 900px) {
   .dice {
     grid-template-columns: minmax(0, 1fr);
@@ -10918,7 +11332,7 @@ button.cal-day:hover {
   }
 
   .dice-log {
-    overflow-y: visible;
+    height: min(50dvh, 24rem);
   }
 
   .dice-actions {

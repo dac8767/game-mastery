@@ -15,7 +15,9 @@ import {
   checkInitiative,
   checkMaxHp,
   checkTempHp,
+  isLethal,
   nextTurn as turnAfter,
+  normalizeConditions,
 } from "../components/combatRules";
 
 /**
@@ -67,13 +69,22 @@ export const startEncounter = mutation({
     if (combatants.length === 0) {
       throw new Error("Add combatants before starting");
     }
+    const unrolled = combatants.filter((c) => c.needsInitiative);
+    if (unrolled.length > 0) {
+      throw new Error(
+        `Enter initiative for ${unrolled.map((c) => c.name).join(", ")}`
+      );
+    }
+    const first = combatants.find((c) => !c.dead);
+    if (!first) throw new Error("Everyone in this encounter is dead");
     await ctx.db.patch(args.encounterId, {
       status: "active",
       round: 1,
-      activeCombatantId: combatants[0]._id,
+      activeCombatantId: first._id,
     });
 
-    // Point the campaign's table state at this encounter.
+    // Point the campaign's table state at this encounter — creating it
+    // if the campaign predates it, or players would never find the fight.
     const state = await ctx.db
       .query("tableState")
       .withIndex("by_campaign", (q) =>
@@ -82,6 +93,13 @@ export const startEncounter = mutation({
       .unique();
     if (state) {
       await ctx.db.patch(state._id, {
+        activeEncounterId: args.encounterId,
+        ...(encounter.mapId ? { activeMapId: encounter.mapId } : {}),
+      });
+    } else {
+      await ctx.db.insert("tableState", {
+        campaignId: encounter.campaignId,
+        showGrid: true,
         activeEncounterId: args.encounterId,
         ...(encounter.mapId ? { activeMapId: encounter.mapId } : {}),
       });
@@ -112,6 +130,33 @@ export const endEncounter = mutation({
   },
 });
 
+/** Delete an encounter and everyone in it. */
+export const deleteEncounter = mutation({
+  args: { encounterId: v.id("encounters") },
+  handler: async (ctx, args) => {
+    const encounter = await ctx.db.get(args.encounterId);
+    if (!encounter) throw new Error("Encounter not found");
+    await requireDm(ctx, encounter.campaignId);
+
+    const combatants = await ctx.db
+      .query("combatants")
+      .withIndex("by_encounter", (q) => q.eq("encounterId", args.encounterId))
+      .collect();
+    for (const c of combatants) await ctx.db.delete(c._id);
+
+    const state = await ctx.db
+      .query("tableState")
+      .withIndex("by_campaign", (q) =>
+        q.eq("campaignId", encounter.campaignId)
+      )
+      .unique();
+    if (state && state.activeEncounterId === args.encounterId) {
+      await ctx.db.patch(state._id, { activeEncounterId: undefined });
+    }
+    await ctx.db.delete(args.encounterId);
+  },
+});
+
 // ---------- Combatants (GM only) ----------
 
 export const addCombatant = mutation({
@@ -120,25 +165,55 @@ export const addCombatant = mutation({
     name: v.string(),
     kind: v.union(v.literal("pc"), v.literal("npc"), v.literal("monster")),
     characterId: v.optional(v.id("characters")),
-    initiative: v.number(),
+    /** The campaign NPC this row is, for its portrait. */
+    npcId: v.optional(v.id("npcs")),
+    /** Omitted during setup: the row waits for its roll. */
+    initiative: v.optional(v.number()),
     maxHp: v.number(),
     ac: v.optional(v.number()),
     hidden: v.optional(v.boolean()),
     showHpToPlayers: v.optional(v.boolean()),
     dmNotes: v.optional(v.string()),
+    /** A map-server image, e.g. a Lookup monster's art. */
+    portraitPath: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const encounter = await ctx.db.get(args.encounterId);
     if (!encounter) throw new Error("Encounter not found");
     await requireDm(ctx, encounter.campaignId);
     const maxHp = checkMaxHp(args.maxHp);
+    const name = args.name.trim();
+    if (!name) throw new Error("A combatant needs a name");
+
+    // The picture comes from the source row, read here rather than
+    // trusted from the client — and only from this campaign's rows.
+    let portraitId: Id<"_storage"> | undefined;
+    let portraitPath = args.portraitPath?.trim() || undefined;
+    if (args.characterId) {
+      const ch = await ctx.db.get(args.characterId);
+      if (!ch || ch.campaignId !== encounter.campaignId) {
+        throw new Error("Character not found");
+      }
+      portraitId = ch.portraitId;
+      portraitPath = portraitPath ?? ch.portraitPath;
+    }
+    if (args.npcId) {
+      const npc = await ctx.db.get(args.npcId);
+      if (!npc || npc.campaignId !== encounter.campaignId) {
+        throw new Error("NPC not found");
+      }
+      portraitId = npc.portraitId;
+      portraitPath = portraitPath ?? npc.portraitPath;
+    }
 
     return await ctx.db.insert("combatants", {
       encounterId: args.encounterId,
-      name: args.name,
+      name,
       kind: args.kind,
       characterId: args.characterId,
-      initiative: checkInitiative(args.initiative),
+      initiative:
+        args.initiative === undefined ? 0 : checkInitiative(args.initiative),
+      needsInitiative: args.initiative === undefined ? true : undefined,
       tiebreak: 0,
       maxHp,
       currentHp: maxHp,
@@ -148,7 +223,51 @@ export const addCombatant = mutation({
       hidden: args.hidden ?? args.kind === "monster",
       showHpToPlayers: args.showHpToPlayers ?? args.kind === "pc",
       dmNotes: args.dmNotes,
+      portraitId,
+      portraitPath,
     });
+  },
+});
+
+/** Rename, re-stat or hide a combatant. */
+export const updateCombatant = mutation({
+  args: {
+    combatantId: v.id("combatants"),
+    name: v.optional(v.string()),
+    maxHp: v.optional(v.number()),
+    ac: v.optional(v.union(v.number(), v.null())),
+    hidden: v.optional(v.boolean()),
+    showHpToPlayers: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const { combatant, encounter } = await dmForCombatant(
+      ctx,
+      args.combatantId
+    );
+    const patch: Partial<Doc<"combatants">> = {};
+    if (args.name !== undefined) {
+      const name = args.name.trim();
+      if (!name) throw new Error("A combatant needs a name");
+      patch.name = name;
+    }
+    if (args.maxHp !== undefined) {
+      const maxHp = checkMaxHp(args.maxHp);
+      patch.maxHp = maxHp;
+      // Before the fight, max HP IS the starting HP. During it, a
+      // lowered maximum caps what is left; a raised one heals nothing.
+      patch.currentHp =
+        encounter.status === "prep"
+          ? maxHp
+          : Math.min(combatant.currentHp, maxHp);
+    }
+    if (args.ac !== undefined) {
+      patch.ac = args.ac === null ? undefined : checkAc(args.ac);
+    }
+    if (args.hidden !== undefined) patch.hidden = args.hidden;
+    if (args.showHpToPlayers !== undefined) {
+      patch.showHpToPlayers = args.showHpToPlayers;
+    }
+    await ctx.db.patch(args.combatantId, patch);
   },
 });
 
@@ -162,6 +281,7 @@ export const setInitiative = mutation({
     await dmForCombatant(ctx, args.combatantId);
     await ctx.db.patch(args.combatantId, {
       initiative: checkInitiative(args.initiative),
+      needsInitiative: undefined,
       ...(args.tiebreak !== undefined
         ? { tiebreak: checkInitiative(args.tiebreak, "Tiebreak") }
         : {}),
@@ -177,10 +297,14 @@ export const applyHpChange = mutation({
   args: { combatantId: v.id("combatants"), amount: v.number() },
   handler: async (ctx, args) => {
     const { combatant } = await dmForCombatant(ctx, args.combatantId);
-    await ctx.db.patch(
-      args.combatantId,
-      hpAfter(combatant, checkHpChange(args.amount))
-    );
+    const after = hpAfter(combatant, checkHpChange(args.amount));
+    // Dropping to 0 moves them to the Dead section. They stay there
+    // until revived, even if healed, and keep their place in the order
+    // so the turn still counts on from them if they die on their own.
+    await ctx.db.patch(args.combatantId, {
+      ...after,
+      ...(isLethal(after.currentHp) ? { dead: true } : {}),
+    });
   },
 });
 
@@ -204,6 +328,47 @@ export const toggleCondition = mutation({
         ? combatant.conditions.filter((c) => c !== args.condition)
         : [...combatant.conditions, args.condition],
     });
+  },
+});
+
+/** Replace a combatant's conditions with a checked list. */
+export const setConditions = mutation({
+  args: { combatantId: v.id("combatants"), conditions: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    await dmForCombatant(ctx, args.combatantId);
+    await ctx.db.patch(args.combatantId, {
+      conditions: normalizeConditions(args.conditions),
+    });
+  },
+});
+
+/**
+ * Move a combatant into the Dead section, or back out of it.
+ *
+ * Reviving brings them back on at least 1 HP — revivify and its kin
+ * all leave a creature on 1 — and into the turn order at their
+ * initiative. If everyone was dead, the revived one takes the turn.
+ */
+export const setDead = mutation({
+  args: { combatantId: v.id("combatants"), dead: v.boolean() },
+  handler: async (ctx, args) => {
+    const { combatant, encounter } = await dmForCombatant(
+      ctx,
+      args.combatantId
+    );
+    if (args.dead) {
+      await ctx.db.patch(args.combatantId, { dead: true });
+      return;
+    }
+    await ctx.db.patch(args.combatantId, {
+      dead: undefined,
+      currentHp: Math.max(1, combatant.currentHp),
+    });
+    if (encounter.status === "active" && !encounter.activeCombatantId) {
+      await ctx.db.patch(encounter._id, {
+        activeCombatantId: combatant._id,
+      });
+    }
   },
 });
 
@@ -278,16 +443,30 @@ export const getEncounterView = query({
     const active = combatants.find((c) => c._id === encounter.activeCombatantId);
     const activeShown = isDm || (active !== undefined && !active.hidden);
 
+    const portraits = new Map<Id<"combatants">, string | null>();
+    for (const c of combatants) {
+      portraits.set(
+        c._id,
+        c.portraitId ? await ctx.storage.getUrl(c.portraitId) : null
+      );
+    }
+
     const shaped = combatants
       .filter((c) => isDm || !c.hidden)
       .map((c) => {
+        const portraitUrl = portraits.get(c._id) ?? null;
+        const portraitPath = c.portraitPath ?? null;
+        const dead = c.dead === true;
         if (isDm) {
-          return { ...c, view: "dm" as const };
+          return { ...c, portraitUrl, portraitPath, dead, view: "dm" as const };
         }
         return {
           _id: c._id,
           name: c.name,
           kind: c.kind,
+          portraitUrl,
+          portraitPath,
+          dead,
           initiative: c.initiative,
           conditions: c.conditions,
           concentrating: c.concentrating ?? null,
@@ -374,10 +553,12 @@ async function advanceTurn(
   excluding?: Id<"combatants">
 ) {
   const order = await sortedCombatants(ctx, encounter._id);
+  const skip = order.filter((c) => c.dead).map((c) => c._id);
+  if (excluding) skip.push(excluding);
   const { active, wrapped } = turnAfter(
     order.map((c) => c._id),
     encounter.activeCombatantId,
-    excluding
+    skip
   );
   await ctx.db.patch(encounter._id, {
     activeCombatantId: active,
@@ -387,7 +568,7 @@ async function advanceTurn(
 
 /** Narrative HP bucket for player screens ("bloodied" at half, per 4e/5e slang). */
 function hpStatus(c: Doc<"combatants">) {
-  if (c.currentHp <= 0) return "down";
+  if (c.dead || c.currentHp <= 0) return "down";
   if (c.currentHp <= c.maxHp / 2) return "bloodied";
   if (c.currentHp < c.maxHp) return "injured";
   return "healthy";

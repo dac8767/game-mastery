@@ -1488,6 +1488,21 @@ export default defineSchema({
     hidden: v.boolean(), // not yet revealed — players don't see it at all
     showHpToPlayers: v.boolean(), // false → players see status bucket only
     dmNotes: v.optional(v.string()), // never sent to players
+    /**
+     * Copied from the character or NPC the row was added from, the same
+     * pair those tables carry: an uploaded file wins, and the path is a
+     * map-server image (a Lookup monster's art arrives as one).
+     */
+    portraitId: v.optional(v.id("_storage")),
+    portraitPath: v.optional(v.string()),
+    /**
+     * In the Dead section. Set when damage drops HP to 0; cleared only
+     * by an explicit revive, so healing a corpse does not stand it up.
+     * Absent means alive — every row that predates the field is.
+     */
+    dead: v.optional(v.boolean()),
+    /** Added during setup before its initiative was rolled. */
+    needsInitiative: v.optional(v.boolean()),
   }).index("by_encounter", ["encounterId"]),
 
   /**

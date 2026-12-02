@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
@@ -20,13 +20,8 @@ import {
 /**
  * The dice roller.
  *
- * Built as a TABLE rather than a form. You pick dice out of a tray at
- * the bottom, the pool reads back at you in the middle at the size of
- * something you are about to throw, and the result lands where you were
- * already looking. The first version was a column of small buttons
- * beside a list — a calculator that accepted dice notation. It could
- * roll anything and it made you feel nothing, which for a dice roller
- * is the whole failure.
+ * The table holds the dice above a grouped roll builder, with the
+ * shared history beside it.
  *
  * The dice are thrown on the SERVER; nothing here decides a number.
  * The parse happens twice on purpose: here it decides what the pool
@@ -70,6 +65,12 @@ export function DiceRoller({ campaignId }: { campaignId: Id<"campaigns"> }) {
   const [rolling, setRolling] = useState<string | null>(null);
   /** The theme's own rendered dice, when dddice has told us. */
   const [previews, setPreviews] = useState<Record<string, string> | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const previousLog = useRef<{
+    campaignId: string;
+    latestId: string | null;
+    rolling: string | null;
+  } | null>(null);
 
   const isDm = view?.isDm ?? false;
 
@@ -79,6 +80,19 @@ export function DiceRoller({ campaignId }: { campaignId: Id<"campaigns"> }) {
 
   /** The roll everyone is looking at: the last one to land. */
   const latest = view?.rolls[0];
+  const latestId = latest?._id ?? null;
+
+  useEffect(() => {
+    if (view === undefined) return;
+    const previous = previousLog.current;
+    previousLog.current = { campaignId, latestId, rolling };
+    const newRoll = previous?.campaignId !== campaignId || previous.latestId !== latestId;
+    const settled = latestId && previous?.rolling === latestId && rolling === null;
+    if (newRoll || settled) {
+      const log = logRef.current;
+      if (log) log.scrollTop = log.scrollHeight;
+    }
+  }, [campaignId, latestId, rolling, view]);
 
   /**
    * What the 3D canvas should throw — MY last roll and only mine.
@@ -170,150 +184,139 @@ export function DiceRoller({ campaignId }: { campaignId: Id<"campaigns"> }) {
           )}
         </div>
 
-        {/* The pool, at the size of the thing you are about to throw. */}
-        <div className="dice-pool">
-          {parsed ? (
-            <span className="dice-formula">{parsed.notation}</span>
-          ) : notation.trim() === "" ? (
-            <span className="dice-formula empty">Pick your dice</span>
-          ) : (
-            <span className="dice-formula bad">{notation}</span>
-          )}
-        </div>
-
-        {error && <p className="form-error nb-error dice-error">{error}</p>}
-
-        <div className="dice-mods">
-          {MOD_STEPS.map((n) => (
-            <button
-              key={`p${n}`}
-              type="button"
-              className="dice-chip"
-              onClick={() => setNotation((v) => adjustFlat(v, n))}
-            >
-              +{n}
-            </button>
-          ))}
-          {MOD_STEPS.map((n) => (
-            <button
-              key={`m${n}`}
-              type="button"
-              className="dice-chip"
-              onClick={() => setNotation((v) => adjustFlat(v, -n))}
-            >
-              −{n}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="dice-chip wide"
-            title="Two d20, keep the higher"
-            onClick={() => setDice("2d20kh1")}
-          >
-            ADV
-          </button>
-          <button
-            type="button"
-            className="dice-chip wide"
-            title="Two d20, keep the lower"
-            onClick={() => setDice("2d20kl1")}
-          >
-            DIS
-          </button>
-        </div>
-
-        <div className="dice-actions">
-          <button
-            type="button"
-            className="dice-roll-btn"
-            disabled={!parsed || busy}
-            onClick={() => parsed && void throwDice(parsed.notation, false)}
-          >
-            Roll!
-          </button>
-          {isDm && (
+        <div className="dice-builder">
+          <div className="dice-builder-head">
+            <label className="dice-builder-label" htmlFor="dice-notation">
+              Your roll
+            </label>
             <button
               type="button"
-              className="dice-hidden-btn"
-              disabled={!parsed || busy}
-              title="Only you will see it"
-              onClick={() => parsed && void throwDice(parsed.notation, true)}
+              className="dice-clear"
+              disabled={notation === ""}
+              onClick={() => setNotation("")}
             >
-              Hidden Roll
+              Clear pool ✕
             </button>
-          )}
-          <input
-            className="dice-label"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="What for?"
-            maxLength={60}
-            aria-label="Roll label"
-          />
-          <button
-            type="button"
-            className="dice-clear"
-            title="Empty the pool"
-            aria-label="Empty the pool"
-            disabled={notation === ""}
-            onClick={() => setNotation("")}
-          >
-            ✕
-          </button>
-        </div>
+          </div>
+          <div className="dice-pool">
+            <input
+              id="dice-notation"
+              className={`dice-notation dice-formula${notation.trim() && !parsed ? " bad" : ""}`}
+              value={notation}
+              onChange={(e) => setNotation(e.target.value)}
+              placeholder="Pick your dice"
+              maxLength={60}
+              spellCheck={false}
+              aria-invalid={Boolean(notation.trim() && !parsed)}
+              aria-label="Dice notation"
+            />
+            <span className="dice-notation-hint">Editable notation</span>
+          </div>
 
-        {/* The tray. Click a die to add one of it — d6 eight times for
-            8d6, then d4 four times for 8d6+4d4. Shapes rather than
-            words, because picking a die out of a handful is something
-            a player already knows how to do. */}
-        <div className="dice-tray">
-          {STANDARD_DICE.map((sides) => {
-            // Looked up by dddice's die TYPE rather than by `d${sides}`:
-            // the two agree for six dice and not for the d100, whose
-            // picture is filed under the tens die.
-            const key = previewKey(sides);
-            const preview = key ? previews?.[key] : undefined;
-            return (
+          <div className="dice-tray">
+            {STANDARD_DICE.map((sides) => {
+              const key = previewKey(sides);
+              const preview = key ? previews?.[key] : undefined;
+              const selected = parsed?.terms.some(
+                (term) => term.kind === "dice" && term.sides === sides
+              );
+              return (
+                <button
+                  key={sides}
+                  type="button"
+                  className={`dice-tray-die${selected ? " selected" : ""}`}
+                  title={`Add a d${sides}`}
+                  aria-label={`Add a d${sides}`}
+                  onClick={() => setNotation((n) => addDie(n, sides))}
+                >
+                  {preview ? (
+                    <img src={preview} alt="" />
+                  ) : (
+                    <DiceIcon sides={sides} />
+                  )}
+                  <span>d{sides}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="dice-mods">
+            <span className="dice-builder-label">Adjust</span>
+            {[...MOD_STEPS].reverse().map((n) => (
               <button
-                key={sides}
+                key={`m${n}`}
                 type="button"
-                className="dice-tray-die"
-                title={`Add a d${sides}`}
-                aria-label={`Add a d${sides}`}
-                onClick={() => setNotation((n) => addDie(n, sides))}
+                className="dice-chip"
+                onClick={() => setNotation((v) => adjustFlat(v, -n))}
               >
-                {/* dddice's own render of the die you are about to
-                    throw, so the tray matches what lands. The drawn
-                    icon stays as the fallback — it is what a table with
-                    no dddice room sees, and what shows before the theme
-                    has loaded. */}
-                {preview ? (
-                  <img src={preview} alt="" />
-                ) : (
-                  <DiceIcon sides={sides} />
-                )}
+                −{n}
               </button>
-            );
-          })}
-        </div>
+            ))}
+            {MOD_STEPS.map((n) => (
+              <button
+                key={`p${n}`}
+                type="button"
+                className="dice-chip"
+                onClick={() => setNotation((v) => adjustFlat(v, n))}
+              >
+                +{n}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="dice-chip wide"
+              title="Two d20, keep the higher"
+              onClick={() => setDice("2d20kh1")}
+            >
+              ADV
+            </button>
+            <button
+              type="button"
+              className="dice-chip wide"
+              title="Two d20, keep the lower"
+              onClick={() => setDice("2d20kl1")}
+            >
+              DIS
+            </button>
+          </div>
 
-        {/* Still typeable, because a tray cannot express 4d6kh3 and
-            somebody will always want to. Same state as everything
-            above it. */}
-        <input
-          className="dice-notation"
-          value={notation}
-          onChange={(e) => setNotation(e.target.value)}
-          placeholder="or type it: 8d6+4d4+3"
-          maxLength={60}
-          spellCheck={false}
-          aria-label="Dice notation"
-        />
+          {error && <p className="form-error nb-error dice-error">{error}</p>}
+
+          <div className="dice-actions">
+            <button
+              type="button"
+              className="dice-roll-btn"
+              disabled={!parsed || busy}
+              onClick={() => parsed && void throwDice(parsed.notation, false)}
+            >
+              Roll dice
+            </button>
+            {isDm && (
+              <button
+                type="button"
+                className="dice-hidden-btn"
+                disabled={!parsed || busy}
+                title="Only you will see it"
+                onClick={() => parsed && void throwDice(parsed.notation, true)}
+              >
+                Hidden roll
+              </button>
+            )}
+            <input
+              className="dice-label"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="Add a label…"
+              maxLength={60}
+              aria-label="Roll label"
+            />
+          </div>
+        </div>
       </section>
 
       <section className="dice-log">
         <header className="dice-log-head">
-          <span className="dice-log-title">Rolls</span>
+          <span className="dice-log-title">Roll history</span>
           {isDm && (
             <button
               type="button"
@@ -357,13 +360,15 @@ export function DiceRoller({ campaignId }: { campaignId: Id<"campaigns"> }) {
           />
         )}
 
-        {view.rolls.length === 0 && (
-          <p className="centered-note">No rolls yet.</p>
-        )}
+        <div className="dice-log-list" ref={logRef} tabIndex={0} aria-label="Roll history">
+          {view.rolls.length === 0 && (
+            <p className="centered-note">No rolls yet.</p>
+          )}
 
-        {view.rolls.map((r) => (
-          <RollFace key={r._id} roll={r} rolling={r._id === rolling} />
-        ))}
+          {[...view.rolls].reverse().map((r) => (
+            <RollFace key={r._id} roll={r} rolling={r._id === rolling} />
+          ))}
+        </div>
       </section>
     </div>
   );

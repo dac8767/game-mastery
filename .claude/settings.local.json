@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git fetch *)",
+      "Bash(git ls-tree *)",
+      "Bash(mkdir -p /Users/dcarl/Developer)",
+      "Bash(git clone *)",
+      "Bash(git -C /Users/dcarl/Developer/game-mastery log --oneline -3)",
+      "Bash(git -C /Users/dcarl/Developer/game-mastery status -sb)",
+      "Bash(npm install *)",
+      "Bash(pkill -f \"next dev\")",
+      "Bash(npx convex *)",
+      "Bash(echo \".claude/worktrees/\")",
+      "Bash(echo \"dnd-app/.env.local\")",
+      "Bash(git *)",
+      "Bash(xargs -I{} lsof -p {} -Fn)",
+      "Bash(echo \"--- exit $?\")",
+      "WebFetch(domain:steamcommunity.com)"
+    ]
+  }
+}
