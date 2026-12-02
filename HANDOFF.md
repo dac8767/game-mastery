@@ -132,6 +132,15 @@ included scaffolds) into the repo root so Claude Code has full context._
   receive hidden combatants, masked HP numbers, or dmNotes — stripped
   server-side**; masked HP still returns `hpStatus` bucket
   (healthy/injured/bloodied/down; bloodied = ≤ half).
+  Added for the GM Combat Tracker (`/campaign/[id]/combat`,
+  `components/CombatTool.tsx`): `deleteEncounter`, `updateCombatant`,
+  `setConditions` (15 SRD conditions + one "Exhaustion 1–6", validated
+  by `normalizeConditions` in `components/combatRules.ts`), and
+  `setDead`. Combatants gained `portraitId`/`portraitPath` (copied from
+  the character/NPC/monster), `dead` (set when damage takes HP to ≤ 0;
+  healing does not clear it — only Revive does, at ≥ 1 HP; `nextTurn`
+  skips the dead), and `needsInitiative` (added without a roll;
+  `startEncounter` refuses until every one is set).
 - `convex/campaigns.ts` — `createCampaign` (auto-creates tableState),
   `myCampaigns`, `addMemberByEmail` (GM adds players after they sign up;
   note: does a `users` table scan — fine at 13 users), `listMembers`

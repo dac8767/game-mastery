@@ -8393,6 +8393,12 @@ export const unit = {
       );
       const die = (sides, value, kept = true) => ({ sides, value, kept });
 
+      check("the initial history snapshot does not replay a roll", !map.isNewDddiceRoll(undefined, "old"));
+      check("an initially empty history stays quiet", !map.isNewDddiceRoll(undefined, null));
+      check("a first roll after empty history is new", map.isNewDddiceRoll(null, "new"));
+      check("a later roll is new but an unchanged roll is not", map.isNewDddiceRoll("old", "new") && !map.isNewDddiceRoll("new", "new"));
+      check("clearing history is not a roll", !map.isNewDddiceRoll("old", null));
+
       check(
         "an ordinary die goes over as its own mesh and face",
         (() => {
@@ -10056,6 +10062,40 @@ export const unit = {
         t.active === undefined
       );
       check("an empty order has nobody active", cr.nextTurn([], undefined).active === undefined);
+
+      t = cr.nextTurn(["a", "b", "c", "d"], "a", ["b", "c"]);
+      check("the dead are skipped", t.active === "d" && !t.wrapped);
+      t = cr.nextTurn(["a", "b", "c"], "b", ["c"]);
+      check("skipping the dead at the bottom wraps the round", t.active === "a" && t.wrapped);
+      t = cr.nextTurn(["a", "b"], "a", ["a", "b"]);
+      check("an all-dead order leaves nobody active", t.active === undefined);
+
+      const conds = cr.normalizeConditions(["Prone", "Blinded", "Prone"]);
+      check(
+        "conditions dedupe and keep book order",
+        conds.length === 2 && conds[0] === "Blinded" && conds[1] === "Prone"
+      );
+      check(
+        "only one exhaustion level is held",
+        cr.normalizeConditions(["Exhaustion 2", "Exhaustion 4"]).filter((c) =>
+          c.startsWith("Exhaustion")
+        ).length === 1
+      );
+      check(
+        "exhaustion level reads back",
+        cr.exhaustionLevel(["Poisoned", "Exhaustion 3"]) === 3 &&
+          cr.exhaustionLevel(["Poisoned"]) === 0
+      );
+      for (const bad of ["Sleepy", "Exhaustion 7", "Exhaustion 0"]) {
+        let threw = false;
+        try {
+          cr.normalizeConditions([bad]);
+        } catch {
+          threw = true;
+        }
+        check(`unknown condition "${bad}" is refused`, threw);
+      }
+      check("0 HP is lethal", cr.isLethal(0) && cr.isLethal(-3) && !cr.isLethal(1));
     }
 
     return problems;

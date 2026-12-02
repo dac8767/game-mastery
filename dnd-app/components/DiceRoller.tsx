@@ -6,8 +6,9 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { DiceIcon } from "@/components/DiceIcon";
 import { DiceCanvas } from "@/components/DiceCanvas";
-import { previewKey } from "@/components/dddiceMap";
+import { isNewDddiceRoll, previewKey } from "@/components/dddiceMap";
 import {
+  type DieRoll,
   STANDARD_DICE,
   addDie,
   adjustFlat,
@@ -65,6 +66,12 @@ export function DiceRoller({ campaignId }: { campaignId: Id<"campaigns"> }) {
   const [rolling, setRolling] = useState<string | null>(null);
   /** The theme's own rendered dice, when dddice has told us. */
   const [previews, setPreviews] = useState<Record<string, string> | null>(null);
+  const [toDraw, setToDraw] = useState<{
+    campaignId: Id<"campaigns">;
+    id: string;
+    dice: DieRoll[];
+  } | null>(null);
+  const observedRoll = useRef<{ campaignId: Id<"campaigns">; id: string | null } | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const previousLog = useRef<{
     campaignId: string;
@@ -101,21 +108,36 @@ export function DiceRoller({ campaignId }: { campaignId: Id<"campaigns"> }) {
    * A secret roll is not sent at all: a hidden roll whose privacy
    * depends on another client honouring a flag is not hidden.
    */
-  const toDraw = useMemo(
-    () =>
-      latest && latest.mine && !latest.secret
-        ? { id: latest._id, dice: latest.dice }
-        : null,
-    [latest]
-  );
+  useEffect(() => {
+    if (view === undefined) return;
+    const previous = observedRoll.current;
+    const previousId = previous?.campaignId === campaignId ? previous.id : undefined;
+    observedRoll.current = { campaignId, id: latestId };
+    if (previousId === undefined) {
+      setToDraw(null);
+    } else if (isNewDddiceRoll(previousId, latestId)) {
+      setToDraw(
+        latest && latest.mine && !latest.secret && (table === undefined || table.room)
+          ? { campaignId, id: latest._id, dice: latest.dice }
+          : null
+      );
+    }
+  }, [campaignId, latest, latestId, table, view]);
 
   // Hold the newest roll the moment it is handed to the canvas, and
   // only then: a table with no dddice room never waits for anything.
-  const drawId = toDraw?.id ?? null;
+  const drawId = toDraw?.campaignId === campaignId ? toDraw.id : null;
   const has3d = Boolean(table?.room);
   useEffect(() => {
     if (has3d && drawId) setRolling(drawId);
   }, [has3d, drawId]);
+
+  useEffect(() => {
+    if (table !== undefined && !table.room) {
+      setToDraw(null);
+      setRolling(null);
+    }
+  }, [table]);
 
   async function throwDice(what: string, secret: boolean) {
     if (busy) return;
@@ -140,6 +162,7 @@ export function DiceRoller({ campaignId }: { campaignId: Id<"campaigns"> }) {
   /** The dice have stopped: let the log show what they said. */
   const onSettled = useCallback((id: string) => {
     setRolling((held) => (held === id ? null : held));
+    setToDraw((pending) => (pending?.id === id ? null : pending));
   }, []);
 
   /** Swap the dice, keep the modifier. A +5 is not collateral. */
@@ -163,7 +186,7 @@ export function DiceRoller({ campaignId }: { campaignId: Id<"campaigns"> }) {
               slug={table.room.slug}
               passcode={table.room.passcode}
               theme={table.room.theme}
-              roll={toDraw}
+              roll={drawId ? toDraw : null}
               onSettled={onSettled}
               onPreviews={setPreviews}
             />

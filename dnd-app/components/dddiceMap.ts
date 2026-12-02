@@ -38,6 +38,14 @@ export interface DddiceDie {
  */
 export const DDDICE_DIE_LIMIT = 25;
 
+/** The first snapshot is history; only a later new roll is a throw. */
+export function isNewDddiceRoll(
+  previousId: string | null | undefined,
+  currentId: string | null
+): boolean {
+  return previousId !== undefined && currentId !== null && previousId !== currentId;
+}
+
 /**
  * The dice dddice has meshes for. Note the absence of a d100: a
  * percentile roll is drawn as a tens die plus a units die, which is
